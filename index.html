@@ -438,7 +438,11 @@ function mergeMetar(W,R){
       cnt[k.slice(0,10)]=(cnt[k.slice(0,10)]||0)+1}
     const pr=L.map(r=>r.altim).filter(num).map(v=>v<100?v*33.8639:v);
     if(pr.length&&H.pressure_msl)H.pressure_msl[i]=pr.reduce((p,c)=>p+c,0)/pr.length});
-  W.__obs=new Set(Object.keys(cnt).filter(k=>cnt[k]>=8))}
+  W.__obs=new Set(Object.keys(cnt).filter(k=>cnt[k]>=8));
+  // Correzione dello scarto medio: media (modello - misurato) sulle ore misurate, sottratta al vento previsto (mai sotto 0 kn, massimo ±6 kn)
+  {let b=0,c=0;H.time.forEach((_,i)=>{if(W.__mfl[i]&&W.__mws[i]!=null&&H.wind_speed_10m[i]!=null){b+=W.__mws[i]-H.wind_speed_10m[i];c++}});
+   W.__corr=0;if(c>=24){b/=c;if(Math.abs(b)>=.5){b=Math.max(-6,Math.min(6,b));W.__corr=b;
+     H.time.forEach((_,i)=>{if(W.__mfl[i])return;if(H.wind_speed_10m[i]!=null)H.wind_speed_10m[i]=Math.max(0,H.wind_speed_10m[i]-b);if(H.wind_gusts_10m[i]!=null)H.wind_gusts_10m[i]=Math.max(0,H.wind_gusts_10m[i]-b)})}}}}
 function ext(sea,a,b){const o=[];for(let i=Math.max(a,1);i<Math.min(b,sea.length-1);i++){
   const p=sea[i-1],c=sea[i],n=sea[i+1];if(p==null||c==null||n==null)continue;
   if(c>p&&c>=n)o.push({i,t:"Alta",v:c});else if(c<p&&c<=n)o.push({i,t:"Bassa",v:c});}return o}
@@ -525,7 +529,7 @@ function compute(W,M,k){
       return r.sort((u,v)=>v.peak-u.peak).slice(0,3).sort((u,v)=>u.s-v.s).map(w=>({from:q10(d0+w.s*10),to:q10(d0+w.e*10),peak:w.peak,why:why(d0+w.p*10)}))};
     x.ss=SS;x.ff=FF;x.win={S:wins(SS,sw),F:wins(FF,fw)}});
   let cmpTxt="";if(W.__mfl){let b=0,e=0,c=0;for(let i=0;i<n;i++)if(W.__mfl[i]&&W.__mws[i]!=null&&ws[i]!=null){const df=W.__mws[i]-ws[i];b+=df;e+=Math.abs(df);c++}
-    if(c>=24){b/=c;e/=c;cmpTxt=`Confronto vento sulle ${c} ore misurate: ${Math.abs(b)<.5?"il modello non ha uno scarto sistematico":"il modello in media "+(b>0?"sovrastima":"sottostima")+" di "+Math.abs(b).toFixed(1)+" kn"}; errore medio ${e.toFixed(1)} kn.`}}
+    if(c>=24){b/=c;e/=c;cmpTxt=`Confronto vento sulle ${c} ore misurate: ${Math.abs(b)<.5?"il modello non ha uno scarto sistematico":"il modello in media "+(b>0?"sovrastima":"sottostima")+" di "+Math.abs(b).toFixed(1)+" kn"}; errore medio ${e.toFixed(1)} kn.${W.__corr?` Correzione applicata al vento previsto: ${W.__corr>0?"−":"+"}${Math.abs(W.__corr).toFixed(1)} kn (scarto medio, limite ±6 kn).`:""}`}}
   return{days,t,t0,sst:sstA,sstKind,ws,wg,wd,ps,pr,sea,tide,n,EX,mws:W.__mws||null,mfl:W.__mfl||null,cut:W.__mfl?W.__mfl.lastIndexOf(true):-1,cmpTxt}
 }
 function render(){
