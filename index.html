@@ -215,7 +215,7 @@ function whyText(k,x){
   pc(c.bonus>0,"un picco di marea cade vicino ad alba, tramonto o a luna che sorge/cala","nessun picco di marea vicino ad alba, tramonto o luna");
   if(k!="a"&&c.pBon>=2)P.push("pressione in calo prima di una perturbazione: i pesci tendono a mangiare di più");
   if(k=="a"){
-    pc(c.multS>=.85,"corrente di marea debole, ideale per immergersi",c.multS>=.5?"corrente di marea moderata, un po’ impegnativa":"corrente di marea forte: apnea difficile e meno sicura");
+    pc(c.multS>=.92,"corrente di marea debole, ideale per immergersi",c.multS>=.75?"corrente di marea moderata, un po’ impegnativa":"corrente di marea forte: apnea difficile e meno sicura");
     return `<b>🤿 Apnea: condizioni ${qual(x.apnea)}</b><br>Sale con acqua limpida, mare calmo, tempo asciutto e poca corrente; scende con vento, pioggia e corrente forte.<br><br>✅ <b>A favore</b><br>${L(P)}<br><br>⚠️ <b>Contro</b><br>${L(C)}`;
   }
   pc(c.tf>=75,"marea con buon movimento: i pesci sono attivi",c.tf>=40?"movimento di marea discreto":(c.rate!=null&&c.rate<4)?"marea quasi ferma: pesci poco attivi":"corrente troppo forte: pesca difficile");
@@ -500,7 +500,7 @@ function compute(W,M,k){
     {const cv=TIDES.curve[key(date)];if(cv&&cv.length>=48){const hr=q=>q.getHours()+q.getMinutes()/60,i0=Math.max(0,Math.floor(hr(sr)*2)),i1=Math.min(47,Math.ceil(hr(ss)*2));let sm=0;
       for(let i=i0;i<i1;i++)sm+=Math.abs(cv[i+1]-cv[i]);
       if(i1>i0){rate=sm/((i1-i0)/2);tf=Math.round(100*Math.min(cl((rate-3)/3,0,1),cl((24-rate)/10,0,1)))}}}
-    const mult=.35+.65*tf/100,multS=rate==null?1:cl((14-rate)/11,0,1);
+    const mult=.35+.65*tf/100,multS=rate==null?1:.6+.4*cl((20-rate)/14,0,1);
     const gate=.4+.6*clarity/100,baseA=cl(.45*clarity+.35*cl(wA,0,100)+.2*(100-rp*3.3)+bonus,0,100),apnea=Math.round(baseA*multS*gate);
     const baseF=cl(.2*clarity+.45*cl(wC,0,100)+.35*(100-rp*3.3)+bonus+pBon,0,100),canna=Math.round(baseF*mult);
     days.push({sst,sstTr,meaW,modW,cmp:{flow,pf,wPrev,rainPrev,range:tide?range:null,pw:pAg,agit,gate,pr:cl(rainPrev*3,0,35),pt:tide?cl((range-.6)*20,0,10):0,wA:cl(wA,0,100),wC:cl(wC,0,100),rs:100-rp*3.3,bonus,pBon,pn:0,nW,nG,effW,effG,trend,rainDay,avgW,maxG,n:hits.length,rate,tf,mult,baseF,multS,baseA},d,a,date,src:(W.__obs&&W.__obs.has(key(date)))?"Osservazioni LIPZ + Open-Meteo":(W.__icon&&W.__icon.has(key(date)))?"ICON-2I ItaliaMeteo (2 km)":"Open-Meteo",avgW,maxG,rainDay,rainPrev,clarity:Math.round(clarity),apnea,canna,tides,ev,hits,mi,
@@ -578,7 +578,7 @@ function detail(x){
   · bonus marea = +8 per ogni picco di marea (alta o bassa) entro 90 minuti da alba, tramonto, sorgere o calare della luna, al massimo +16 → oggi +${c.bonus}<br>
   · bonus pressione in calo (solo Canna) = (calo in 24 ore − 3 hPa) × 1,6, al massimo +8 → oggi +${f(c.pBon)} (variazione ${c.trend.toFixed(1)} hPa)<br>
   · fattore marea (Canna) = 0,35 + 0,65 × punteggio corrente. Il punteggio corrente si ricava dalla velocità media con cui la marea sale o scende tra alba e tramonto: sotto 3 cm/h (marea quasi ferma) vale 0, cresce fino a 6 cm/h, vale 100 tra 6 e 14 cm/h, poi cala fino a 0 a 24 cm/h (marea troppo forte) → oggi ${c.rate==null?"n/d (dati di marea non disponibili)":c.rate.toFixed(1)+" cm/h, punteggio "+c.tf+", fattore "+c.mult.toFixed(2)}<br>
-  · fattore marea (Apnea) = (14 − corrente in cm/h) / 11, tra 0 e 1: marea ferma (3 cm/h o meno) 1, marea media (circa 8,5 cm/h) 0,5, marea forte (14 cm/h o più) 0 → oggi ${c.rate==null?"n/d (dati di marea non disponibili)":"fattore "+c.multS.toFixed(2)}<br>
+  · fattore marea (Apnea) = 0,6 + 0,4 × (20 − corrente in cm/h) / 14, tra 0,6 e 1: marea debole (6 cm/h o meno) 1, marea media (circa 13 cm/h) 0,8, marea forte (20 cm/h o più) 0,6; la marea pesa meno del vento e dell’acqua torbida, perché anche con marea forte vicino ai picchi si può pescare → oggi ${c.rate==null?"n/d (dati di marea non disponibili)":"fattore "+c.multS.toFixed(2)}<br>
   <b>Momenti migliori</b> (calcolati ogni 10 minuti, indipendenti dai punteggi del giorno; si mostrano le finestre sopra 50 su 100, al massimo 3, e tra parentesi il valore massimo):<br>
   · Apnea: vicino ai picchi di marea (acqua ferma, entro circa 45 minuti) e ad alba e tramonto (entro circa 60 minuti), solo con la luce; il massimo si ha quando coincidono.<br>
   · Canna: da subito dopo un picco di marea fino a 2 ore dopo, più alba e tramonto; bonus se in quel momento c’è anche il sorgere o il calare della luna.<br><br>
