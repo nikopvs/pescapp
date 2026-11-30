@@ -82,7 +82,9 @@ const TEST = process.env.TEST === "1";
     L.push(`🧭 Pressione: ${pe.hpa} hPa (${pe.var24h > 0 ? "+" : ""}${dec(pe.var24h)} in 24 ore)`);
     blocchi.push(L.join("\n"));
   }
-  const testa = "🌊 <b>Pesca: Venezia</b>\nCondizioni favorevoli nei prossimi giorni (⭐ = sopra soglia)\n";
+  const pp = Object.fromEntries(new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map(q => [q.type, q.value]));
+  const adesso = `${pp.hour}:${pp.minute} · ${pp.weekday} ${pp.day}/${pp.month}`;
+  const testa = "🌊 <b>Pesca: Venezia</b>\n🕐 Notifica delle " + adesso + "\nCondizioni favorevoli nei prossimi giorni (⭐ = sopra soglia)\n";
   let testo = null;
   if (blocchi.length) testo = testa + "\n" + blocchi.join("\n\n──────────\n\n");
   else if (TEST) testo = "✅ Notifiche Pesca: Venezia attive. Al momento nessun giorno supera le soglie.";
