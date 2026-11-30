@@ -1,22 +1,41 @@
 name: Notifica pesca
 on:
   schedule:
-    - cron: "30 5 * * *"
+    # GitHub ritarda spesso i job programmati (anche di ore) soprattutto sugli orari "tondi":
+    # uso minuti dispari e piu' tentativi; il primo che riesce invia, gli altri saltano (vedi sotto).
+    - cron: "11 4 * * *"   # 05:11 / 06:11 in Italia
+    - cron: "41 5 * * *"   # 06:41 / 07:41 in Italia
+    - cron: "17 7 * * *"   # 08:17 / 09:17 in Italia
   workflow_dispatch:
     inputs:
       test:
         description: "Invia sempre un messaggio di prova"
         type: boolean
         default: true
+permissions:
+  contents: read
+  actions: read
 jobs:
   notifica:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Salta se la notifica di oggi e' gia' stata inviata
+        id: chk
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          N=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow notifica.yml --event schedule --status success --created ">=$(date -u +%F)" --json databaseId -q length)
+          echo "Esecuzioni programmate gia' riuscite oggi: $N"
+          if [ "$N" -gt 0 ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/setup-node@v4
+        if: steps.chk.outputs.skip != '1'
         with: { node-version: 20 }
-      - run: npm install playwright@1.49.0 && npx playwright install --with-deps chromium
-      - run: node notifiche/notify.js
+      - if: steps.chk.outputs.skip != '1'
+        run: npm install playwright@1.49.0 && npx playwright install --with-deps chromium
+      - if: steps.chk.outputs.skip != '1'
+        run: node notifiche/notify.js
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT: ${{ secrets.TELEGRAM_CHAT }}
