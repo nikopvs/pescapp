@@ -145,6 +145,7 @@ button.sec,label.btn.sec{background:transparent;color:var(--ac);border:1px solid
  #det>.card:first-child{margin-top:0;min-height:calc(100dvh - 12px);scroll-margin-top:6px}
  .vw select{display:none!important}.vw .vb{display:flex!important}
 }
+.spc{margin-top:8px}.spc .sp{margin:6px 0 0;font-size:14px}.spc .sp .st{display:inline-block;min-width:3.2em;color:#e8a400;letter-spacing:1px}.spc .sp.l1 .st{color:var(--mu)}.spc .sp.out{color:var(--mu);font-size:12.5px}
 </style></head><body>
 <div class="bar"><h1>🎣 Pesca: Venezia</h1><div class="cams" id="cams"></div></div>
 <div id="st">Caricamento…</div>
@@ -193,6 +194,20 @@ const WGRAD="background:linear-gradient(90deg,rgb(20,225,160) 0%,rgb(20,225,160)
 function landTop(){if(!LAND())return;requestAnimationFrame(()=>{const c=document.querySelector("#det .card");if(c)window.scrollTo(0,Math.max(0,c.getBoundingClientRect().top+scrollY-6))})}
 const LAND=()=>TOUCH&&innerWidth>innerHeight&&innerHeight<520;
 const TOUCH=(()=>{try{return matchMedia('(hover: none)').matches||matchMedia('(pointer: coarse)').matches||matchMedia('(any-pointer: coarse)').matches||innerWidth<600||navigator.maxTouchPoints>0&&!matchMedia('(any-hover: hover)').matches}catch(e){return innerWidth<600}})();
+// Specie e periodi (modificabili): p = periodi [mese,giorno]→[mese,giorno], liv 1 = in stagione, 2 = periodo migliore, 3 = momento topico; dove = luogo/nota del periodo; sstMax = momento topico anche quando la T. acqua scende sotto quel valore; sstMin = sotto questa T. acqua il momento topico finisce
+const SPECIE=[
+ {n:"Orata",e:"🐟",p:[{da:[5,1],a:[10,31],liv:1},{da:[9,1],a:[9,30],liv:2},{da:[9,20],a:[10,10],liv:3}]},
+ {n:"Branzino",e:"🐟",p:[{da:[1,1],a:[12,31],liv:1},{da:[11,20],a:[12,10],liv:3}],sstMax:15,sstMin:10},
+ {n:"Seppia",e:"🦑",p:[{da:[3,1],a:[4,30],liv:2,dove:"pesca dentro in laguna"},{da:[10,1],a:[12,31],liv:2,dove:"pesca in mare, vicino alla costa"}]}];
+const LIVT=["fuori stagione","in stagione","periodo migliore","momento topico"];
+function specieDay(x){const md=(x.date.getMonth()+1)*100+x.date.getDate(),o=[];
+  SPECIE.forEach(sp=>{let liv=0,dove="",nota="";
+    sp.p.forEach(q=>{const a=q.da[0]*100+q.da[1],b=q.a[0]*100+q.a[1];if(md>=a&&md<=b&&q.liv>=liv){if(q.liv>liv||q.dove)dove=q.dove||dove;liv=q.liv}});
+    if(x.sst!=null&&liv>0){
+      if(sp.sstMin!=null&&x.sst<sp.sstMin)liv=Math.min(liv,1);
+      else if(sp.sstMax!=null&&x.sst<sp.sstMax)liv=3}
+    o.push({n:sp.n,e:sp.e,liv,dove,nota})});
+  return o.sort((u,v)=>v.liv-u.liv)}
 const qual=v=>v>=80?"ottime":v>=60?"buone":v>=40?"discrete":v>=20?"difficili":"pessime";
 function whyText(k,x){
   const c=x.cmp,P=[],C=[],pc=(ok,a,b)=>(ok?P:C).push(ok?a:b);
@@ -319,7 +334,7 @@ function renderForm(){const el=$("frm");if(!el)return;if(!FORM){el.innerHTML="";
   el.innerHTML=`<div class="card frm"><b>${f.id?"Modifica":"Nuova"} ${cat?"🐟 cattura":"📝 nota"}</b>${f.id?"":` <button type="button" class="sec" style="margin-left:8px" onclick="FORM.tipo='';renderForm()">← Cambia tipo</button>`}
   <div class="fr"><label>Ora <input type="datetime-local" value="${esc(f.t)}" oninput="FORM.t=this.value"></label>
 
-  ${cat?`<label>Specie <input value="${esc(f.specie)}" oninput="FORM.specie=this.value"></label>
+  ${cat?`<label>Specie <input list="spl" value="${esc(f.specie)}" oninput="FORM.specie=this.value"></label>
   <label>Quantità <input placeholder="es. 3 oppure 1,2 kg" value="${esc(f.qta)}" oninput="FORM.qta=this.value"></label>
   <label>Profondità (m) <input inputmode="decimal" placeholder="es. 1,5" value="${esc(f.prof)}" oninput="FORM.prof=this.value"></label>`:""}
   <label>Luogo <input value="${esc(f.luogo)}" oninput="FORM.luogo=this.value"></label>
@@ -529,6 +544,8 @@ function detail(x){
   const c=x.cmp,f=v=>Math.round(v),NL="&#10;";
   const day=dkey(x.date),es=ENT.filter(q=>q.t.slice(0,10)==day);
   const annH=es.length?`<div class="ann">${es.map(q=>`<div>${ico(q)} <b>${q.t.slice(11)}</b> ${[q.specie,q.qta,q.prof?"prof. "+q.prof+" m":"",q.luogo].filter(Boolean).map(esc).join(" · ")}${posL(q)}${q.testo?" — "+esc(q.testo):""} <a href="#" onclick="editEntry('${q.id}');return false">modifica</a> · <a href="#" onclick="delEntry('${q.id}');return false">elimina</a></div>`).join("")}</div>`:"";
+  const sd=specieDay(x),spIn=sd.filter(q=>q.liv>0),spOut=sd.filter(q=>q.liv==0);
+  const spH=`<div class="card spc"><b>🐟 Specie del periodo</b>${spIn.length?spIn.map(q=>`<div class="sp l${q.liv}"><span class="st">${"★".repeat(q.liv)}</span> ${q.e} <b>${q.n}</b> · ${LIVT[q.liv]}${q.nota?" · "+q.nota:""}${q.dove?" · "+q.dove:""}</div>`).join(""):`<div class="sp">Nessuna specie in stagione.</div>`}${spOut.length?`<div class="sp out">Fuori stagione: ${spOut.map(q=>q.n).join(", ")}</div>`:""}</div>`;
   const tC=`Acqua (stima) = 100 − agitazione della laguna (${f(c.pw)}) − pioggia 60h (${f(c.pr)}) − onda (${f(c.pWv)}), minimo 5${NL}Agitazione residua: ${c.agit.toFixed(1)} · pioggia 60h: ${c.rainPrev.toFixed(1)} mm${c.waveMax!=null?" · onda max: "+c.waveMax.toFixed(1)+" m":""}`;
   const tM=`Condizioni meteo = (40% calma di vento + 25% Acqua + 20% assenza di pioggia + 15% onda bassa) × (0,55 + 0,45 × Acqua/100)${NL}(0,40×${f(c.wV)} + 0,25×${f(x.clarity)} + 0,20×${f(c.rs)}${c.wvS!=null?" + 0,15×"+f(c.wvS):""}) = ${f(c.baseC)}, × ${c.gate.toFixed(2)} = ${x.cond}`;
   const how=`<details class="card"><summary>Come si calcola l’indicatore</summary><div class="txt">
@@ -546,10 +563,10 @@ function detail(x){
   · assenza di pioggia = 100 − 3,3 × (4 × mm del giorno, al massimo 30) → oggi ${f(c.rs)} (${c.rainDay.toFixed(1)} mm)<br>
   · onda bassa = 100 − 50 × (onda massima − 0,3 m) → oggi ${c.wvS==null?"n/d":f(c.wvS)}<br>
   I valori sono arrotondati, per questo i conti possono differire di un punto.</div></details>`;
-  $("det").innerHTML=`<div class="card"><div id="tip" class="tip"></div>${(()=>{const VWH=`<div class="vw"><select aria-label="Vista" onchange="vwSel(this.value)">${[1,3,5,7].filter(v=>v>1||innerWidth<600).map(v=>`<option value="${v}"${!MONTH&&(v==1&&innerWidth>=600?3:VIEW)==v?" selected":""}>${v}g</option>`).join("")}${MONTH&&MDAY?`<option value="d" selected>G</option>`:""}<option value="m"${MONTH&&!MDAY?" selected":""}>M</option></select><span class="vb">${[1,3,5,7].filter(v=>v>1||innerWidth<600).map(v=>`<button class="${!MONTH&&(v==1&&innerWidth>=600?3:VIEW)==v?"on":""}" onclick="setView(${v})">${v}g</button>`).join("")}<button class="${MONTH?"on":""}" onclick="setMonth()">Mese</button></span></div>`;if(MONTH)return (MDAY?dayTideChart():monthChart()).replace("<!--VW-->",VWH);const CC=chart(x);return CC.replace("<!--VW-->",`<button class="ab" onclick="annota()" aria-label="Aggiungi cattura o nota" title="Aggiungi cattura o nota"><svg viewBox="0.1 0.1 19.9 18.8" width="16.8" height="16" aria-hidden="true"><path fill="var(--tx)" d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25zM20.7 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" transform="translate(2.5 1.5) scale(.82)"/><path d="M5 1.5v7M1.5 5h7" stroke="var(--tx)" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg></button>`+VWH)})()}</div><div id="frm"></div><div class="card">
+  $("det").innerHTML=`<div class="card"><div id="tip" class="tip"></div>${(()=>{const VWH=`<div class="vw"><select aria-label="Vista" onchange="vwSel(this.value)">${[1,3,5,7].filter(v=>v>1||innerWidth<600).map(v=>`<option value="${v}"${!MONTH&&(v==1&&innerWidth>=600?3:VIEW)==v?" selected":""}>${v}g</option>`).join("")}${MONTH&&MDAY?`<option value="d" selected>G</option>`:""}<option value="m"${MONTH&&!MDAY?" selected":""}>M</option></select><span class="vb">${[1,3,5,7].filter(v=>v>1||innerWidth<600).map(v=>`<button class="${!MONTH&&(v==1&&innerWidth>=600?3:VIEW)==v?"on":""}" onclick="setView(${v})">${v}g</button>`).join("")}<button class="${MONTH?"on":""}" onclick="setMonth()">Mese</button></span></div>`;if(MONTH)return (MDAY?dayTideChart():monthChart()).replace("<!--VW-->",VWH);const CC=chart(x);return CC.replace("<!--VW-->",`<button class="ab" onclick="annota()" aria-label="Aggiungi cattura o nota" title="Aggiungi cattura o nota"><svg viewBox="0.1 0.1 19.9 18.8" width="16.8" height="16" aria-hidden="true"><path fill="var(--tx)" d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25zM20.7 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" transform="translate(2.5 1.5) scale(.82)"/><path d="M5 1.5v7M1.5 5h7" stroke="var(--tx)" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg></button>`+VWH)})()}</div><datalist id="spl">${SPECIE.map(q=>`<option value="${q.n}">`).join("")}</datalist><div id="frm"></div><div class="card">
   <div class="tiles">${T((S.sstKind=="stima"?"T. acqua (stima)":"T. acqua (mare)")+` <a class="xl" href="https://seatemperature.info/it/venezia-temperatura-mare.html" target="_blank" rel="noopener noreferrer" title="Confronta con seatemperature.info">↗</a>`,x.sst==null?"n/d":x.sst.toFixed(1).replace(".",",")+" °C"+(x.sstTr!=null&&Math.abs(x.sstTr)>=.1?" "+(x.sstTr>0?"↗ +":"↘ ")+x.sstTr.toFixed(1).replace(".",","):""))}${T("Vento medio",x.avgW.toFixed(0)+" kn")}${T("Provenienza",dirN(x.dir))}${T("Pressione",`<span style="white-space:nowrap">${x.pm.toFixed(0)} hPa ${Math.abs(x.trend)<1?"→":x.trend>0?"↗":"↘"} ${x.trend>0?"+":""}${x.trend.toFixed(0)}</span>`)}${T("Spinta marea (stima)",(x.surge>0?"+":"")+x.surge+" cm")}${T("Raffica max",x.maxG.toFixed(0)+" kn")}${T("Pioggia giorno",x.rainDay.toFixed(1)+" mm")}${T("Pioggia 60h",x.rainPrev.toFixed(1)+" mm")}${T("Onda",x.wave==null?"n/d":x.wave.toFixed(1)+" m")}${T("Escursione marea",S.tide?x.range.toFixed(2)+" m":"n/d")}${c.rate!=null?T("Corrente marea",c.rate.toFixed(1)+" cm/h · "+(c.rate<3?"quasi ferma":c.rate<6?"debole":c.rate<=14?"buona":c.rate<24?"forte":"troppo forte")):""}${T("Luna",mp)}</div>
   <div class="big"><div class="${HOW=="m"?"on":""}" onclick="toggleHow('m')" style="background:${col(x.cond)};color:${txc(x.cond)}" title="${tM}"><span class="n">${x.cond}</span> 🌊 Condizioni meteo</div><div class="${HOW=="c"?"on":""}" onclick="toggleHow('c')" style="background:${col(x.clarity)};color:${txc(x.clarity)}" title="${tC}"><span class="n">${x.clarity}</span> 💧 Acqua (stima)</div></div>${HOW?`<div class="howbox">${whyText(HOW,x)}</div>`:""}
-${annH}</div>${how}`;
+${annH}</div>${spH}${how}`;
   renderForm();renderArchive();
   {const cd=document.querySelector("#det .card");if(cd){if(!MONTH)DAYH=cd.offsetHeight;else if(DAYH&&(window._fit||0)<3){const dl=DAYH-cd.offsetHeight;if(Math.abs(dl)>1){window._fit=(window._fit||0)+1;if(MDAY)MHT+=dl;else if(innerWidth<600)MHM+=dl;else MHD+=dl;detail(S.days[sel]);return}}window._fit=0}}
   const sv=document.querySelector&&document.querySelector("#det svg");
