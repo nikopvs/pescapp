@@ -35,9 +35,9 @@ const TEST = process.env.TEST === "1";
     } catch (e) { /* timeout: lo stato viene stampato sotto */ }
     days = await pg.evaluate(() => (typeof S !== "undefined" && S && S.days && S.days.length) ? S.days.map((x, i) => {
       const n = snap(x);
-      return { i, giorno: n.giorno, apnea: x.apnea, canna: x.canna, clarity: x.clarity,
+      return { i, giorno: n.giorno, cond: x.cond, clarity: x.clarity,
         vento: n.vento, pressione: n.pressione, pioggia: n.pioggia, onda: n.onda_m, acqua: n.acqua, marea: n.marea, luna: n.luna,
-        sole_luna: n.sole_luna, why: { a: whyText("a", x), c: whyText("c", x), p: whyText("p", x) } };
+        sole_luna: n.sole_luna, why: { m: whyText("m", x), c: whyText("c", x) } };
     }) : null);
     if (!days) {
       console.log("Tentativo " + t + " fallito. Stato app: " + await pg.evaluate(() => (document.getElementById("st") || {}).textContent));
@@ -63,14 +63,12 @@ const TEST = process.env.TEST === "1";
   const uniq = arr => [...new Set(arr)];
   const blocchi = [];
   for (const x of days.slice(from, to + 1)) {
-    const a = x.apnea >= cfg.soglia_apnea, c = x.canna >= cfg.soglia_pesca;
-    if (!a && !c) continue;
+    if (!(x.cond >= (cfg.soglia_condizioni != null ? cfg.soglia_condizioni : 80))) continue;
     const [Y, M, D] = x.giorno.split("-").map(Number);
     const nome = GG[new Date(Date.UTC(Y, M - 1, D)).getUTCDay()];
     const oggi = x.i === today ? " (oggi)" : x.i === today + 1 ? " (domani)" : "";
     const L = [`📅 <b>${nome[0].toUpperCase() + nome.slice(1)} ${D}/${M}${oggi}</b>`];
-    L.push(`${a ? "⭐" : "▫️"} 🤿 Apnea: <b>${qual(x.apnea)}</b>`);
-    L.push(`${c ? "⭐" : "▫️"} 🎣 Canna: <b>${qual(x.canna)}</b>`);
+    L.push(`⭐ 🌊 Condizioni meteo: <b>${qual(x.cond)}</b>`);
     L.push("");
     const v = x.vento, pr = x.pioggia, pe = x.pressione;
     L.push(`💧 Acqua: trasparenza ${qualAcqua(x.clarity)}` + (x.acqua && x.acqua.media_c != null ? `, ${dec(x.acqua.media_c, 1)} °C` : ""));
@@ -84,10 +82,10 @@ const TEST = process.env.TEST === "1";
   }
   const pp = Object.fromEntries(new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map(q => [q.type, q.value]));
   const adesso = `${pp.hour}:${pp.minute} · ${pp.weekday} ${pp.day}/${pp.month}`;
-  const testa = "🌊 <b>Pesca: Venezia</b>\n🕐 Notifica delle " + adesso + "\nCondizioni favorevoli nei prossimi giorni (⭐ = sopra soglia)\n";
+  const testa = "🌊 <b>Pesca: Venezia</b>\n🕐 Notifica delle " + adesso + "\nCondizioni meteo favorevoli nei prossimi giorni\n";
   let testo = null;
   if (blocchi.length) testo = testa + "\n" + blocchi.join("\n\n──────────\n\n");
-  else if (TEST) testo = "✅ Notifiche Pesca: Venezia attive. Al momento nessun giorno supera le soglie.";
+  else if (TEST) testo = "✅ Notifiche Pesca: Venezia attive. Al momento nessun giorno supera la soglia.";
   console.log(testo || "Nessun giorno sopra soglia: nessuna notifica.");
   if (!testo || DRY) { if (DRY && testo) console.log("(dry run: non inviato)"); return; }
   const pezzi = [], parti = testo.split("\n\n──────────\n\n");

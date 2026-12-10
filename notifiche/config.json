@@ -1,6 +1,5 @@
 {
-  "soglia_apnea": 85,
-  "soglia_pesca": 85,
+  "soglia_condizioni": 80,
   "giorni_avanti": 3,
   "includi_oggi": true
 }
