@@ -35,7 +35,7 @@ const TEST = process.env.TEST === "1";
     } catch (e) { /* timeout: lo stato viene stampato sotto */ }
     days = await pg.evaluate(() => (typeof S !== "undefined" && S && S.days && S.days.length) ? S.days.map((x, i) => {
       const n = snap(x);
-      return { i, giorno: n.giorno, cond: x.cond, clarity: x.clarity,
+      return { i, giorno: n.giorno, cond: x.cond, clarity: x.clarity, specie: specieDay(x).filter(q => q.liv > 0),
         vento: n.vento, pressione: n.pressione, pioggia: n.pioggia, onda: n.onda_m, acqua: n.acqua, marea: n.marea, luna: n.luna,
         sole_luna: n.sole_luna, why: { m: whyText("m", x), c: whyText("c", x) } };
     }) : null);
@@ -69,15 +69,17 @@ const TEST = process.env.TEST === "1";
     const oggi = x.i === today ? " (oggi)" : x.i === today + 1 ? " (domani)" : "";
     const L = [`📅 <b>${nome[0].toUpperCase() + nome.slice(1)} ${D}/${M}${oggi}</b>`];
     L.push(`⭐ 🌊 Condizioni meteo: <b>${qual(x.cond)}</b>`);
+    if (x.specie && x.specie.length) L.push("🐟 " + x.specie.map(q => `${q.n}${q.liv >= 2 ? " (" + ["", "", "periodo migliore", "momento topico"][q.liv] + (q.dove ? ", " + q.dove : "") + ")" : ""}`).join(" · "));
     L.push("");
     const v = x.vento, pr = x.pioggia, pe = x.pressione;
     L.push(`💧 Acqua: trasparenza ${qualAcqua(x.clarity)}` + (x.acqua && x.acqua.media_c != null ? `, ${dec(x.acqua.media_c, 1)} °C` : ""));
     L.push(`💨 Vento: ${dec(v.medio_kn)} kn da ${v.prov}, raffiche fino a ${dec(v.raffica_kn)} kn`);
     const ev = (x.marea.eventi || []).map(e => `${e.cm > 0 ? "+" : ""}${e.cm} (${e.ora})`);
-    if (ev.length) L.push(`🌊 Marea: ${ev.join(" · ")}` + (x.marea.escursione_m != null ? ` · Δ ${dec(x.marea.escursione_m, 1)} m` : ""));
     if (x.onda != null) L.push(`〰️ Onda: ${dec(x.onda, 1)} m`);
     L.push(`🌧 Pioggia: ${pr.giorno_mm > 0.2 ? dec(pr.giorno_mm, 1) + " mm oggi" : "nessuna oggi"}` + (pr.prec60h_mm > 0.5 ? `, ${dec(pr.prec60h_mm, 1)} mm nelle ultime 60 ore` : ""));
     L.push(`🧭 Pressione: ${pe.hpa} hPa (${pe.var24h > 0 ? "+" : ""}${dec(pe.var24h)} in 24 ore)`);
+    if (ev.length) L.push("");
+    if (ev.length) L.push(`🌊 Marea: ${ev.join(" · ")}` + (x.marea.escursione_m != null ? ` · Δ ${dec(x.marea.escursione_m, 1)} m` : ""));
     blocchi.push(L.join("\n"));
   }
   const pp = Object.fromEntries(new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map(q => [q.type, q.value]));
