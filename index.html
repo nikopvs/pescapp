@@ -197,7 +197,7 @@ const TOUCH=(()=>{try{return matchMedia('(hover: none)').matches||matchMedia('(p
 // Specie e periodi (modificabili): p = periodi [mese,giorno]→[mese,giorno], liv 1 = in stagione, 2 = periodo migliore, 3 = momento topico; dove = luogo/nota del periodo; sstMax = momento topico anche quando la T. acqua scende sotto quel valore; sstMin = sotto questa T. acqua il momento topico finisce
 const SPECIE=[
  {n:"Orata",e:"🐟",p:[{da:[5,1],a:[10,31],liv:1},{da:[9,1],a:[9,30],liv:2},{da:[9,20],a:[10,10],liv:3}]},
- {n:"Branzino",e:"🐟",p:[{da:[1,1],a:[12,31],liv:1},{da:[11,20],a:[12,10],liv:3}],sstMax:15,sstMin:10},
+ {n:"Branzino",e:"🐟",p:[{da:[1,1],a:[12,31],liv:1},{da:[11,20],a:[12,10],liv:3}],dl:{3:"pesca in apnea, pesca con il vivo (gamberetto, cefalo, go)"},sstMax:15,sstMin:10},
  {n:"Rombo",e:"🐟",p:[{da:[11,20],a:[12,31],liv:1,dove:"pesca a scarroccio in laguna con esche vive (es. ghiozzo go)"},{da:[1,1],a:[3,31],liv:1,dove:"pesca a scarroccio in laguna con esche vive (es. ghiozzo go)"},{da:[1,1],a:[2,29],liv:2,dove:"pesca a scarroccio in laguna con esche vive (es. ghiozzo go)"}]},
  {n:"Seppia",e:"🦑",p:[{da:[3,1],a:[5,31],liv:1,dove:"pesca in mare, vicino alla costa"},{da:[9,1],a:[11,30],liv:1,dove:"pesca in mare, vicino alla costa"},{da:[6,1],a:[8,31],liv:1,dove:"pesca in laguna"},{da:[12,1],a:[12,31],liv:1,dove:"pesca in mare aperto"},{da:[1,1],a:[2,29],liv:1,dove:"pesca in mare aperto"},{da:[5,1],a:[5,31],liv:2,dove:"pesca in mare, vicino alla costa"},{da:[9,1],a:[9,30],liv:2,dove:"pesca in mare, vicino alla costa"}]}];
 const LIVT=["fuori stagione","in stagione","periodo migliore","momento topico"];
@@ -207,6 +207,7 @@ function specieDay(x){const md=(x.date.getMonth()+1)*100+x.date.getDate(),o=[];
     if(x.sst!=null&&liv>0){
       if(sp.sstMin!=null&&x.sst<sp.sstMin)liv=Math.min(liv,1);
       else if(sp.sstMax!=null&&x.sst<sp.sstMax)liv=3}
+    if(sp.dl)dove=sp.dl[liv]||dove;
     o.push({n:sp.n,e:sp.e,liv,dove,nota})});
   return o.sort((u,v)=>v.liv-u.liv)}
 const qual=v=>v>=80?"ottime":v>=60?"buone":v>=40?"discrete":v>=20?"difficili":"pessime";
@@ -546,7 +547,7 @@ function detail(x){
   const day=dkey(x.date),es=ENT.filter(q=>q.t.slice(0,10)==day);
   const annH=es.length?`<div class="ann">${es.map(q=>`<div>${ico(q)} <b>${q.t.slice(11)}</b> ${[q.specie,q.qta,q.prof?"prof. "+q.prof+" m":"",q.luogo].filter(Boolean).map(esc).join(" · ")}${posL(q)}${q.testo?" — "+esc(q.testo):""} <a href="#" onclick="editEntry('${q.id}');return false">modifica</a> · <a href="#" onclick="delEntry('${q.id}');return false">elimina</a></div>`).join("")}</div>`:"";
   const sd=specieDay(x),spIn=sd.filter(q=>q.liv>0),spOut=sd.filter(q=>q.liv==0);
-  const spH=`<div class="card spc"><b>🐟 Specie del periodo</b>${spIn.length?spIn.map(q=>`<div class="sp l${q.liv}"><span class="st">${"★".repeat(q.liv)}</span> ${q.e} <b>${q.n}</b> · ${LIVT[q.liv]}${q.nota?" · "+q.nota:""}${q.dove?" · "+q.dove:""}</div>`).join(""):`<div class="sp">Nessuna specie in stagione.</div>`}${spOut.length?`<div class="sp out">Fuori stagione: ${spOut.map(q=>q.n).join(", ")}</div>`:""}</div>`;
+  const spH=`<div class="card spc"><b>🐟 Specie del periodo</b>${spIn.length?spIn.map(q=>`<div class="sp l${q.liv}"><span class="st">${"★".repeat(q.liv)}</span> ${q.e} <b>${q.n}</b>${q.dove?" · "+q.dove:""}</div>`).join(""):`<div class="sp">Nessuna specie in stagione.</div>`}${spOut.length?`<div class="sp out">Fuori stagione: ${spOut.map(q=>q.n).join(", ")}</div>`:""}</div>`;
   const tC=`Acqua (stima) = 100 − agitazione della laguna (${f(c.pw)}) − pioggia 60h (${f(c.pr)}) − onda (${f(c.pWv)}), minimo 5${NL}Agitazione residua: ${c.agit.toFixed(1)} · pioggia 60h: ${c.rainPrev.toFixed(1)} mm${c.waveMax!=null?" · onda max: "+c.waveMax.toFixed(1)+" m":""}`;
   const tM=`Condizioni meteo = (40% calma di vento + 25% Acqua + 20% assenza di pioggia + 15% onda bassa) × (0,55 + 0,45 × Acqua/100)${NL}(0,40×${f(c.wV)} + 0,25×${f(x.clarity)} + 0,20×${f(c.rs)}${c.wvS!=null?" + 0,15×"+f(c.wvS):""}) = ${f(c.baseC)}, × ${c.gate.toFixed(2)} = ${x.cond}`;
   const how=`<details class="card"><summary>Come si calcola l’indicatore</summary><div class="txt">
