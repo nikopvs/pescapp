@@ -69,7 +69,6 @@ const TEST = process.env.TEST === "1";
     const oggi = x.i === today ? " (oggi)" : x.i === today + 1 ? " (domani)" : "";
     const L = [`📅 <b>${nome[0].toUpperCase() + nome.slice(1)} ${D}/${M}${oggi}</b>`];
     L.push(`⭐ 🌊 Condizioni meteo: <b>${qual(x.cond)}</b>`);
-    if (x.specie && x.specie.length) for (const q of x.specie) L.push(`🐟 ${q.n} ${"★".repeat(q.liv)}${q.dove ? " · " + q.dove : ""}`);
     L.push("");
     const v = x.vento, pr = x.pioggia, pe = x.pressione;
     L.push(`💧 Acqua: trasparenza ${qualAcqua(x.clarity)}` + (x.acqua && x.acqua.media_c != null ? `, ${dec(x.acqua.media_c, 1)} °C` : ""));
